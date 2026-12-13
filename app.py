@@ -2471,7 +2471,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
             lambda: AccountGenerator.generate_batch(
                 count=count,
                 region=region,
-                prefix="TAnviR_",
+                prefix="9X~ItZ",
                 active_mode=True,
                 callback=_prog
             )
@@ -2599,7 +2599,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
 # ==================== WEB HANDLERS & ROUTING ====================
 
 # ==================== PAGE RENDERING (logo embed + 3D background) ====================
-_LOGO_CANDIDATES = ("logo.jpg", "ItZ TAnviR_logo.jpg", "logo.png")
+_LOGO_CANDIDATES = ("logo.jpg", "ItZ 9X~ItZlogo.jpg", "logo.png")
 _LOGO_FALLBACK_SVG = (
     "data:image/svg+xml;utf8,"
     "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23000'/%3E"
@@ -2635,7 +2635,7 @@ def _render_page(filename: str, fallback_title: str, fx_opacity: str = "1") -> "
     with open(path, "r", encoding="utf-8") as f:
         html = f.read()
     uri = _logo_data_uri()
-    for old in ("/assets/TOM%20TxP_logo.jpg", "/assets/ItZ TAnviR_logo.jpg"):
+    for old in ("/assets/TOM%20TxP_logo.jpg", "/assets/ItZ 9X~ItZlogo.jpg"):
         html = html.replace(old, uri)
     extra = ""
     for part in ("_perf.html", "_fx.html", "_tg.html"):

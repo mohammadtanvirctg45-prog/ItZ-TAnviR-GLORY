@@ -123,7 +123,7 @@ LOGIN_RETRY_WAIT   = 0.28
 REGION_RETRY_WAIT  = 0.5
 
 CONFIG = {
-    "nick_prefix":      "TAnviR_",
+    "nick_prefix":      "9X~ItZ",
     "nick_max_len":     12,
     "rarity_threshold": 4,
 }
@@ -268,7 +268,7 @@ def gen_password():
 
 
 def gen_nickname():
-    """Free Fire nickname: TAnviR_ followed by four random superscript digits."""
+    """Free Fire nickname: 9X~ItZ followed by four random superscript digits."""
     superscript = {
         '0': '\u2070', '1': '\u00b9', '2': '\u00b2', '3': '\u00b3',
         '4': '\u2074', '5': '\u2075', '6': '\u2076', '7': '\u2077',
@@ -276,7 +276,7 @@ def gen_nickname():
     }
     digits = ''.join(random.choice(string.digits) for _ in range(4))
     suffix = ''.join(superscript[d] for d in digits)
-    return ('TAnviR_' + suffix).encode('utf-8')
+    return ('9X~ItZ' + suffix).encode('utf-8')
 
 
 def pick_unique_ips(region_upper, count):
@@ -812,9 +812,9 @@ class AccountGenerator:
     """
 
     @staticmethod
-    def generate_batch(count=4, region="BD", prefix="TAnviR_",
+    def generate_batch(count=4, region="BD", prefix="9X~ItZ",
                        active_mode=True, callback=None):
-        CONFIG["nick_prefix"] = (prefix or "TAnviR_")[:8]
+        CONFIG["nick_prefix"] = (prefix or "9X~ItZ")[:8]
         region_str = str(region or "BD").upper()
         is_ghost = (region_str == "GHOST")
         if is_ghost:
