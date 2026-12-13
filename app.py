@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-#  TOM_ BR RANK GLORY — Master Web System & Core Automation
-#  Brand: TOM_ | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
+#  ItZ TAnviR BR RANK GLORY — Master Web System & Core Automation
+#  Brand: ItZ TAnviR | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
 # ==============================================================================
 
 import asyncio
@@ -186,19 +186,19 @@ def print_colored(text: str, color: str = Colors.WHITE):
 
 
 def print_success(text: str):
-    print_colored(f"[TOM_ OK] {text}", Colors.GREEN)
+    print_colored(f"[ItZ TAnviR OK] {text}", Colors.GREEN)
 
 
 def print_error(text: str):
-    print_colored(f"[TOM_ ERR] {text}", Colors.RED)
+    print_colored(f"[ItZ TAnviR ERR] {text}", Colors.RED)
 
 
 def print_warning(text: str):
-    print_colored(f"[TOM_ WARN] {text}", Colors.YELLOW)
+    print_colored(f"[ItZ TAnviR WARN] {text}", Colors.YELLOW)
 
 
 def print_info(text: str):
-    print_colored(f"[TOM_ INFO] {text}", Colors.CYAN)
+    print_colored(f"[ItZ TAnviR INFO] {text}", Colors.CYAN)
 
 
 # ==================== BOT STATE ====================
@@ -238,7 +238,7 @@ class BotState:
                 self.logs = self.logs[-600:]
             lvl = (level or "info").lower()
             color = Colors.CYAN if lvl == "info" else (Colors.GREEN if lvl in ("success", "ok") else (Colors.RED if lvl == "error" else Colors.YELLOW))
-            print_colored(f"[{t}] [TOM_-{lvl.upper()}] {msg}", color)
+            print_colored(f"[{t}] [ItZ TAnviR-{lvl.upper()}] {msg}", color)
         except Exception:
             pass
 
@@ -505,8 +505,8 @@ def _ensure_user(users: dict, session: dict) -> dict:
 def load_coupons() -> dict:
     if not os.path.exists(COUPONS_FILE):
         default_coupons = {
-            "TOM_-PRO-GLORY": {"credits": 500, "created": time.time(), "used_by": None},
-            "TOM_-WELCOME": {"credits": 50, "created": time.time(), "used_by": None},
+            "TANVIR-PRO-GLORY": {"credits": 500, "created": time.time(), "used_by": None},
+            "TANVIR-WELCOME": {"credits": 50, "created": time.time(), "used_by": None},
         }
         save_coupons(default_coupons)
         return default_coupons
@@ -1092,7 +1092,7 @@ async def send_keep_alive(region="BD") -> bytes:
         return bytes.fromhex("0219")
 
 
-# ==================== TOM_ BR RANK SQUAD PACKETS ====================
+# ==================== ItZ TAnviR BR RANK SQUAD PACKETS ====================
 _BRR_14_1 = "08FBA33B0522052002041B0222220007000C00010004000547E265AE1080779546762514110104076fa2e8770e748c3f6a68ed75000000ff08080500cacfa16d"
 _BRR_14_3 = "0107090a0b120f19202729"
 _BRR_14_7 = "1002"
@@ -2145,7 +2145,7 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
             bot_state.log(f"[TEAM {group_id}] {uid_str} is Squad Leader! Creating BR squad...", "success")
             await asyncio.sleep(TEAM_READY_DELAY)
 
-            # Send TOM_ BR Ranked Create Team Packet
+            # Send ItZ TAnviR BR Ranked Create Team Packet
             pkt = TOM__create_team(key, iv, region=region)
             if not writer.is_closing():
                 writer.write(pkt)
@@ -2429,7 +2429,7 @@ async def account_loop_guest(uid: str, password: str, region_override: Optional[
 
 
 # ==================== FOUR-ACCOUNT SQUAD CREATION ====================
-async def create_four_accounts(region: str, clan_id: str, count: int = 4, password_prefix: str = "TOM_", owner_username: Optional[str] = None):
+async def create_four_accounts(region: str, clan_id: str, count: int = 4, password_prefix: str = "ItZ TAnviR", owner_username: Optional[str] = None):
     bot_state.creating = True
     bot_state.create_progress = []
     bot_state.create_meta = {
@@ -2460,7 +2460,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         bot_state.log(s, "info")
 
     try:
-        _prog(f"[TOM_ GENERATOR] Initializing Active Guest Generation ({count} bots, Region: {region})...")
+        _prog(f"[ItZ TAnviR GENERATOR] Initializing Active Guest Generation ({count} bots, Region: {region})...")
         bot_state.create_meta["step"] = 2
         bot_state.create_meta["stage_text"] = f"Generating accounts · 0 of {count}"
         loop = asyncio.get_running_loop()
@@ -2471,7 +2471,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
             lambda: AccountGenerator.generate_batch(
                 count=count,
                 region=region,
-                prefix="TOM_TxP_",
+                prefix="TAnviR_",
                 active_mode=True,
                 callback=_prog
             )
@@ -2585,7 +2585,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
             _prog(f"   [OK] Bot worker {i+1}/{len(accounts)} active (UID: {a['uid']})")
 
         bot_state.create_meta["stage_text"] = f"Group ready · {len(accounts)}/{count} bots live!"
-        _prog(f"[READY] All {len(accounts)} TOM_ BR Rank Glory bots active & matchmaking!")
+        _prog(f"[READY] All {len(accounts)} ItZ TAnviR BR Rank Glory bots active & matchmaking!")
         return accounts
 
     except Exception as e:
@@ -2599,7 +2599,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
 # ==================== WEB HANDLERS & ROUTING ====================
 
 # ==================== PAGE RENDERING (logo embed + 3D background) ====================
-_LOGO_CANDIDATES = ("logo.jpg", "TOM TxP_logo.jpg", "logo.png")
+_LOGO_CANDIDATES = ("logo.jpg", "ItZ TAnviR_logo.jpg", "logo.png")
 _LOGO_FALLBACK_SVG = (
     "data:image/svg+xml;utf8,"
     "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23000'/%3E"
@@ -2635,7 +2635,7 @@ def _render_page(filename: str, fallback_title: str, fx_opacity: str = "1") -> "
     with open(path, "r", encoding="utf-8") as f:
         html = f.read()
     uri = _logo_data_uri()
-    for old in ("/assets/TOM%20TxP_logo.jpg", "/assets/TOM TxP_logo.jpg"):
+    for old in ("/assets/TOM%20TxP_logo.jpg", "/assets/ItZ TAnviR_logo.jpg"):
         html = html.replace(old, uri)
     extra = ""
     for part in ("_perf.html", "_fx.html", "_tg.html"):
@@ -2661,23 +2661,23 @@ async def serve_logo(request):
 
 
 async def serve_index(request):
-    return _render_page("index.html", "TOM_ CONTROL CENTER", "0.5")
+    return _render_page("index.html", "ItZ TAnviR CONTROL CENTER", "0.5")
 
 
 async def serve_dashboard(request):
-    return _render_page("dashboard.html", "TOM_ GLORY DASHBOARD", "0.55")
+    return _render_page("dashboard.html", "ItZ TAnviR GLORY DASHBOARD", "0.55")
 
 
 async def serve_login(request):
-    return _render_page("login.html", "TOM_ GLORY LOGIN", "0.9")
+    return _render_page("login.html", "ItZ TAnviR GLORY LOGIN", "0.9")
 
 
 async def serve_admin(request):
-    return _render_page("admin.html", "TOM_ GLORY ADMIN", "0.4")
+    return _render_page("admin.html", "ItZ TAnviR GLORY ADMIN", "0.4")
 
 
 async def api_ping(request):
-    return aiohttp.web.json_response({"pong": True, "app": "TOM_ GLORY", "version": "OB55"})
+    return aiohttp.web.json_response({"pong": True, "app": "ItZ TAnviR GLORY", "version": "OB55"})
 
 
 def _resolve_weekly_baseline(ch: dict, cur_t: int, cur_w: int) -> int:
@@ -2845,8 +2845,8 @@ async def api_create_team(request):
         if bot_state.creating:
             return aiohttp.web.json_response({"ok": False, "error": "Creation already in progress"})
         count = max(1, min(4, count))
-        asyncio.create_task(create_four_accounts(region, clan_id, count, "TOM_"))
-        return aiohttp.web.json_response({"ok": True, "msg": f"Creating {count} TOM_ bots for {region}..."})
+        asyncio.create_task(create_four_accounts(region, clan_id, count, "ItZ TAnviR"))
+        return aiohttp.web.json_response({"ok": True, "msg": f"Creating {count} ItZ TAnviR bots for {region}..."})
     except Exception as e:
         return aiohttp.web.json_response({"ok": False, "error": str(e)})
 
@@ -3083,7 +3083,7 @@ async def api_start_guild(request):
         "at": time.time()
     })
     save_users(users)
-    asyncio.create_task(create_four_accounts(region, guild_id, count, "TOM_", owner_username=s["username"]))
+    asyncio.create_task(create_four_accounts(region, guild_id, count, "ItZ TAnviR", owner_username=s["username"]))
     return aiohttp.web.json_response({"ok": True})
 
 
@@ -3848,7 +3848,7 @@ async def api_admin_create_coupon(request):
     codes = []
     now_t = time.time()
     for _ in range(count):
-        code = "TOM_-" + secrets.token_hex(4).upper()
+        code = "TANVIR-" + secrets.token_hex(4).upper()
         coupons[code] = {"credits": credits, "created": now_t, "used_by": None}
         codes.append(code)
     save_coupons(coupons)
@@ -4194,7 +4194,7 @@ async def main():
     site = aiohttp.web.TCPSite(runner, WEB_HOST, WEB_PORT)
     await site.start()
 
-    print_success(f"TOM_ BR Rank Glory Web Server Online -> http://localhost:{WEB_PORT}")
+    print_success(f"ItZ TAnviR BR Rank Glory Web Server Online -> http://localhost:{WEB_PORT}")
     print_info(f"User Portal      : http://localhost:{WEB_PORT}/")
     print_info(f"Guild Dashboard  : http://localhost:{WEB_PORT}/dashboard")
     print_info(f"Live Console     : http://localhost:{WEB_PORT}/index")
@@ -4285,4 +4285,4 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print_warning("TOM_ Web System stopped.")
+        print_warning("ItZ TAnviR Web System stopped.")
