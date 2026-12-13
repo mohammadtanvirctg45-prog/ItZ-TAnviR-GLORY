@@ -2599,7 +2599,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
 # ==================== WEB HANDLERS & ROUTING ====================
 
 # ==================== PAGE RENDERING (logo embed + 3D background) ====================
-_LOGO_CANDIDATES = ("logo.jpg", "ItZ 9X~ItZlogo.jpg", "logo.png")
+_LOGO_CANDIDATES = ("logo.jpg", "logo.png", "TOM TxP_logo.jpg")
 _LOGO_FALLBACK_SVG = (
     "data:image/svg+xml;utf8,"
     "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23000'/%3E"
@@ -2628,6 +2628,21 @@ def _logo_data_uri() -> str:
     return uri
 
 
+def _bg_data_uri() -> str:
+    if "bg_uri" in _logo_cache:
+        return _logo_cache["bg_uri"]
+    fp = os.path.join(ASSETS_DIR, "bg.jpg")
+    uri = ""
+    if os.path.isfile(fp):
+        try:
+            with open(fp, "rb") as f:
+                uri = "data:image/jpeg;base64," + base64.b64encode(f.read()).decode()
+        except Exception:
+            uri = ""
+    _logo_cache["bg_uri"] = uri
+    return uri
+
+
 def _render_page(filename: str, fallback_title: str, fx_opacity: str = "1") -> "aiohttp.web.Response":
     path = os.path.join(TEMPLATES_DIR, filename)
     if not os.path.exists(path):
@@ -2635,14 +2650,14 @@ def _render_page(filename: str, fallback_title: str, fx_opacity: str = "1") -> "
     with open(path, "r", encoding="utf-8") as f:
         html = f.read()
     uri = _logo_data_uri()
-    for old in ("/assets/TOM%20TxP_logo.jpg", "/assets/ItZ 9X~ItZlogo.jpg"):
+    for old in ("/assets/logo.jpg", "/assets/ItZ TAnviR_logo.jpg", "/assets/ItZ%20TAnviR_logo.jpg", "/assets/TOM%20TxP_logo.jpg", "/assets/TOM TxP_logo.jpg"):
         html = html.replace(old, uri)
     extra = ""
     for part in ("_perf.html", "_fx.html", "_tg.html"):
         part_path = os.path.join(TEMPLATES_DIR, part)
         if os.path.exists(part_path):
             with open(part_path, "r", encoding="utf-8") as f:
-                extra += f.read().replace("__FX_OPACITY__", fx_opacity)
+                extra += f.read().replace("__FX_OPACITY__", fx_opacity).replace("/assets/bg.jpg", _bg_data_uri() or "/assets/bg.jpg")
     if extra and "</body>" in html:
         idx = html.rfind("</body>")
         html = html[:idx] + extra + html[idx:]
