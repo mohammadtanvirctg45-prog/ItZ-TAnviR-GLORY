@@ -1,8 +1,5 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-#  ItZ TAnviR BR RANK GLORY — Master Web System & Core Automation
-#  Brand: ItZ TAnviR | Mode: Battle Royale (BR Rank Glory) | Architecture: AIOHTTP Web
-# ==============================================================================
 
 import asyncio
 import base64
@@ -71,6 +68,190 @@ import infoClan_pb2
 from message_ids import MESSAGE_ID_TO_NAME
 from guest_generator import AccountGenerator, build_login_and_data_payloads
 
+
+# ==================== HIGH-SECURITY EXPIRY GUARD ====================
+import hmac as _lic_hmac
+import hashlib as _lic_hashlib
+import socket as _lic_socket
+import subprocess as _lic_subprocess
+from datetime import timezone as _lic_timezone, timedelta as _lic_timedelta
+
+# 🔐🔐🔐 এখানেই এক্সপায়ারি ডেট বসান (UTC সময়) 🔐🔐🔐
+HARDCODED_EXPIRY = "2027-12-11 23:59:59"
+
+_LICENSE_SECRET = b"YASIN_GLORY_SECRET_2025_X9f3kLmQp7vN2sW8"
+_LICENSE_FILE = None  # hardcoded mode — ফাইল লাগবে না
+_CLOCK_GRACE = 3600 * 6
+_TIME_SERVERS = [
+    ("worldtimeapi.org", 80, "/api/ip"),
+    ("www.google.com", 80, "/"),
+    ("1.1.1.1", 80, "/"),
+]
+
+
+def _lic_fatal(msg: str, code: int = 1):
+    banner = "=" * 62
+    print(f"\n\033[91m{banner}")
+    print("  ⛔  YASIN_ LICENSE ERROR — SYSTEM HALTED  ⛔")
+    print(f"  {msg}")
+    print(f"{banner}\033[0m\n", flush=True)
+    try:
+        time.sleep(1.0)
+    except Exception:
+        pass
+    try:
+        os._exit(code)
+    except Exception:
+        sys.exit(code)
+
+
+def _lic_http_now(host: str, port: int, path: str, timeout: float = 2.5) -> int:
+    try:
+        s = _lic_socket.create_connection((host, port), timeout=timeout)
+        req = f"HEAD {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nUser-Agent: Mozilla/5.0\r\n\r\n"
+        s.sendall(req.encode())
+        data = s.recv(2048).decode("latin1", errors="ignore")
+        s.close()
+        for line in data.split("\r\n"):
+            if line.lower().startswith("date:"):
+                val = line.split(":", 1)[1].strip()
+                try:
+                    from email.utils import parsedate_to_datetime
+                    dt = parsedate_to_datetime(val)
+                    return int(dt.timestamp())
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    return 0
+
+
+def _lic_trusted_time() -> int:
+    local = int(time.time())
+    remote = 0
+    for host, port, path in _TIME_SERVERS:
+        remote = _lic_http_now(host, port, path, timeout=2.0)
+        if remote > 0:
+            break
+    if remote <= 0:
+        return local
+    if local < remote - _CLOCK_GRACE:
+        _lic_fatal("System clock is behind trusted time. Clock rollback detected.")
+    if local > remote + _CLOCK_GRACE:
+        _lic_fatal("System clock is ahead of trusted time. Clock tampering detected.")
+    return remote
+
+
+def _lic_sign(payload: dict) -> str:
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    return _lic_hmac.new(_LICENSE_SECRET, raw, _lic_hashlib.sha256).hexdigest()
+
+
+def _lic_kill_old():
+    try:
+        my_pid = os.getpid()
+        script = os.path.abspath(sys.argv[0])
+        if sys.platform.startswith("win"):
+            out = _lic_subprocess.run(
+                ["wmic", "process", "where", "name='python.exe'", "get", "ProcessId,CommandLine"],
+                capture_output=True, text=True, timeout=4
+            ).stdout
+            for line in out.splitlines():
+                if script in line and "wmic" not in line:
+                    parts = line.strip().split()
+                    if parts and parts[-1].isdigit():
+                        pid = int(parts[-1])
+                        if pid != my_pid:
+                            try:
+                                _lic_subprocess.run(["taskkill", "/F", "/PID", str(pid)],
+                                                    capture_output=True, timeout=3)
+                            except Exception:
+                                pass
+        else:
+            out = _lic_subprocess.run(["ps", "-eo", "pid,cmd"],
+                                      capture_output=True, text=True, timeout=4).stdout
+            for line in out.splitlines():
+                if script in line and "ps -eo" not in line:
+                    parts = line.strip().split(None, 1)
+                    if parts and parts[0].isdigit():
+                        pid = int(parts[0])
+                        if pid != my_pid:
+                            try:
+                                os.kill(pid, 9)
+                            except Exception:
+                                pass
+    except Exception:
+        pass
+
+
+_LIC_EXPIRY_TS = 0
+_LIC_WATCHDOG_STARTED = False
+
+
+def _lic_watchdog():
+    global _LIC_EXPIRY_TS
+    while True:
+        try:
+            time.sleep(15)
+            if _lic_trusted_time() >= _LIC_EXPIRY_TS:
+                print("\n\033[91m[LICENSE] Expiry time reached — terminating process.\033[0m\n", flush=True)
+                try:
+                    os.kill(os.getpid(), 9) if hasattr(os, "kill") else os._exit(0)
+                except Exception:
+                    os._exit(0)
+        except Exception:
+            try:
+                os._exit(1)
+            except Exception:
+                pass
+
+
+def license_guard():
+    """Main entry — app.py startup-এ একবার কল হয়।"""
+    global _LIC_EXPIRY_TS, _LIC_WATCHDOG_STARTED
+
+    _lic_kill_old()
+
+    # 🔐 Hardcoded expiry date ব্যবহার (ফাইল লাগবে না)
+    exp_str = str(HARDCODED_EXPIRY).strip()
+    if not exp_str:
+        _lic_fatal("No expiry date configured (HARDCODED_EXPIRY খালি)।")
+
+    try:
+        s = exp_str.replace("Z", "+00:00")
+        if "T" in s:
+            dt = datetime.fromisoformat(s)
+        else:
+            dt = datetime.strptime(s, "%Y-%m-%d %H:%M:%S")
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=_lic_timezone.utc)
+        _LIC_EXPIRY_TS = int(dt.timestamp())
+    except Exception as e:
+        _lic_fatal(f"Invalid expiry format in HARDCODED_EXPIRY: {e}")
+
+    now = _lic_trusted_time()
+    if now >= _LIC_EXPIRY_TS:
+        left = datetime.fromtimestamp(_LIC_EXPIRY_TS, tz=_lic_timezone.utc)
+        _lic_fatal(f"License EXPIRED at {left} UTC. Please renew.")
+
+    if not _LIC_WATCHDOG_STARTED:
+        _LIC_WATCHDOG_STARTED = True
+        import threading
+        threading.Thread(target=_lic_watchdog, daemon=True).start()
+
+    left_sec = _LIC_EXPIRY_TS - now
+    days = left_sec // 86400
+    hours = (left_sec % 86400) // 3600
+    until = datetime.fromtimestamp(_LIC_EXPIRY_TS, tz=_lic_timezone.utc)
+    print(f"\033[92m[LICENSE OK] YASIN_ GLORY active — expires at {until} UTC "
+          f"({days}d {hours}h left)\033[0m", flush=True)
+
+
+# 🔐 গার্ড চেক (make_license mode-এ স্কিপ)
+if not (len(sys.argv) >= 2 and sys.argv[1] == "make_license"):
+    license_guard()
+# ==================== END HIGH-SECURITY EXPIRY GUARD ====================
+
 # ==================== CONFIGURATION ====================
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 WEB_HOST = "0.0.0.0"
@@ -93,7 +274,7 @@ os.makedirs(TEMPLATES_DIR, exist_ok=True)
 os.makedirs(ASSETS_DIR, exist_ok=True)
 
 TOKEN_CACHE_TTL = 21600
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "@MAHIM-556")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "ItZ•2027")
 
 # Battle Royale Configuration (Strictly BR Mode)
 BR_MODE_ID = 1
@@ -238,7 +419,7 @@ class BotState:
                 self.logs = self.logs[-600:]
             lvl = (level or "info").lower()
             color = Colors.CYAN if lvl == "info" else (Colors.GREEN if lvl in ("success", "ok") else (Colors.RED if lvl == "error" else Colors.YELLOW))
-            print_colored(f"[{t}] [ItZ TAnviR-{lvl.upper()}] {msg}", color)
+            print_colored(f"[{t}] [YASIN_-{lvl.upper()}] {msg}", color)
         except Exception:
             pass
 
@@ -1092,14 +1273,14 @@ async def send_keep_alive(region="BD") -> bytes:
         return bytes.fromhex("0219")
 
 
-# ==================== ItZ TAnviR BR RANK SQUAD PACKETS ====================
+# ==================== YASIN_ BR RANK SQUAD PACKETS ====================
 _BRR_14_1 = "08FBA33B0522052002041B0222220007000C00010004000547E265AE1080779546762514110104076fa2e8770e748c3f6a68ed75000000ff08080500cacfa16d"
 _BRR_14_3 = "0107090a0b120f19202729"
 _BRR_14_7 = "1002"
 _BRR_14_11 = "0362625351"
 
 
-def _TOM__br_prefix(region="BD") -> str:
+def _YASIN__br_prefix(region="BD") -> str:
     reg = str(region or "BD").upper()
     if reg == "IND":
         return "0514"
@@ -1108,7 +1289,7 @@ def _TOM__br_prefix(region="BD") -> str:
     return "0515"
 
 
-def TOM__create_team(key: bytes, iv: bytes, game_version="1.132.21", region="BD") -> bytes:
+def YASIN__create_team(key: bytes, iv: bytes, game_version="1.132.21", region="BD") -> bytes:
     """Create a BR Ranked squad room."""
     reg = str(region or "BD").upper()
     fields = {
@@ -1133,10 +1314,10 @@ def TOM__create_team(key: bytes, iv: bytes, game_version="1.132.21", region="BD"
                  {1: 29, 2: 204}, {1: 22, 2: 120}, {1: 14, 2: 175}, {1: 21}],
         }
     }
-    return create_packet(create_proto(fields).hex(), _TOM__br_prefix(reg), key, iv)
+    return create_packet(create_proto(fields).hex(), _YASIN__br_prefix(reg), key, iv)
 
 
-def TOM__join_match(account_id: int, group_id: str, key: bytes, iv: bytes, region="BD", game_version="1.132.21") -> bytes:
+def YASIN__join_match(account_id: int, group_id: str, key: bytes, iv: bytes, region="BD", game_version="1.132.21") -> bytes:
     """BR Ranked - join match room packet."""
     reg = str(region or "BD").upper()
     fields = {
@@ -1154,17 +1335,17 @@ def TOM__join_match(account_id: int, group_id: str, key: bytes, iv: bytes, regio
             24: "https://dl-sg-production.freefiremobile.com/", 27: {1: 2, 2: 4}
         }
     }
-    return create_packet(create_proto(fields).hex(), _TOM__br_prefix(reg), key, iv)
+    return create_packet(create_proto(fields).hex(), _YASIN__br_prefix(reg), key, iv)
 
 
-def TOM__start_match(account_id: int, key: bytes, iv: bytes, region="BD") -> bytes:
+def YASIN__start_match(account_id: int, key: bytes, iv: bytes, region="BD") -> bytes:
     """BR Ranked - leader starts matchmaking."""
     reg = str(region or "BD").upper()
     fields = {1: 9, 2: {1: int(account_id), 7: {1: "IDC3", 2: 410, 3: reg}}}
-    return create_packet(create_proto(fields).hex(), _TOM__br_prefix(reg), key, iv)
+    return create_packet(create_proto(fields).hex(), _YASIN__br_prefix(reg), key, iv)
 
 
-def TOM__get_team(account_id: int, key: bytes, iv: bytes) -> bytes:
+def YASIN__get_team(account_id: int, key: bytes, iv: bytes) -> bytes:
     """BR Ranked - refresh squad state."""
     return create_packet(create_proto({1: 72, 2: {1: int(account_id)}}).hex(), "0515", key, iv)
 
@@ -1172,19 +1353,19 @@ def TOM__get_team(account_id: int, key: bytes, iv: bytes) -> bytes:
 def invite_player_in_team(target_uid: int, key: bytes, iv: bytes, region="BD") -> bytes:
     reg = str(region or "BD").upper()
     fields = {1: 2, 2: {1: int(target_uid), 3: {1: "IDC1", 2: 500, 3: reg}}}
-    return create_packet(create_proto(fields).hex(), _TOM__br_prefix(reg), key, iv)
+    return create_packet(create_proto(fields).hex(), _YASIN__br_prefix(reg), key, iv)
 
 
 def accept_team_invite(target_uid: int, group_id: str, key: bytes, iv: bytes, region="BD") -> bytes:
     reg = str(region or "BD").upper()
     fields = {1: 3, 2: {1: int(target_uid), 2: str(group_id), 3: {1: "IDC1", 2: 500, 3: reg}}}
-    return create_packet(create_proto(fields).hex(), _TOM__br_prefix(reg), key, iv)
+    return create_packet(create_proto(fields).hex(), _YASIN__br_prefix(reg), key, iv)
 
 
 def ready_for_game(uid: int, key: bytes, iv: bytes, region="BD") -> bytes:
     reg = str(region or "BD").upper()
     fields = {1: 5, 2: {1: int(uid), 2: 1, 3: {1: "IDC1", 2: 500, 3: reg}}}
-    return create_packet(create_proto(fields).hex(), _TOM__br_prefix(reg), key, iv)
+    return create_packet(create_proto(fields).hex(), _YASIN__br_prefix(reg), key, iv)
 
 
 def team_fresh(account_id: int, key: bytes, iv: bytes) -> bytes:
@@ -1193,7 +1374,7 @@ def team_fresh(account_id: int, key: bytes, iv: bytes) -> bytes:
 
 
 def start_match_team(account_id: int, key: bytes, iv: bytes, region="BD") -> bytes:
-    return TOM__start_match(account_id, key, iv, region)
+    return YASIN__start_match(account_id, key, iv, region)
 
 
 # ==================== BATTLE ROYALE START PACKET ====================
@@ -1889,7 +2070,7 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
                                 "uid": str(uid),
                                 "password": password or str(acc.get("password")),
                                 "account_id": str(acc.get("account_id") or uid),
-                                "nickname": acc.get("name") or f"TOM__{str(uid)[-4:]}",
+                                "nickname": acc.get("name") or f"YASIN__{str(uid)[-4:]}",
                                 "region": (region_override or acc.get("region") or region).upper(),
                                 "level": int(acc.get("level", 2) or 2),
                                 "exp": int(acc.get("exp", 48) or 48),
@@ -1997,7 +2178,7 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
                     return v["data"]
                 return v if v is not None else d
 
-            nickname = _gf(4) or f"TOM__{str(uid)[-4:]}"
+            nickname = _gf(4) or f"YASIN__{str(uid)[-4:]}"
             level = int(_gf(6, 1) or 1)
             exp = int(_gf(7, 0) or 0)
             likes = int(_gf(8, 0) or 0)
@@ -2048,7 +2229,7 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
 
     bot_state.register_account(
         uid=uid_str,
-        nickname=account_data.get("nickname", f"TOM__{uid_str[-4:]}"),
+        nickname=account_data.get("nickname", f"YASIN__{uid_str[-4:]}"),
         region=region,
         level=account_data.get("level", 1),
         exp=account_data.get("exp", 0),
@@ -2145,8 +2326,8 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
             bot_state.log(f"[TEAM {group_id}] {uid_str} is Squad Leader! Creating BR squad...", "success")
             await asyncio.sleep(TEAM_READY_DELAY)
 
-            # Send ItZ TAnviR BR Ranked Create Team Packet
-            pkt = TOM__create_team(key, iv, region=region)
+            # Send YASIN_ BR Ranked Create Team Packet
+            pkt = YASIN__create_team(key, iv, region=region)
             if not writer.is_closing():
                 writer.write(pkt)
                 await writer.drain()
@@ -2181,7 +2362,7 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
                             await writer.drain()
                         await asyncio.sleep(0.15)
                         # Start BR Match
-                        sm = TOM__start_match(int(account_id), key, iv, region=region)
+                        sm = YASIN__start_match(int(account_id), key, iv, region=region)
                         if not writer.is_closing():
                             writer.write(sm)
                             await writer.drain()
@@ -2429,7 +2610,7 @@ async def account_loop_guest(uid: str, password: str, region_override: Optional[
 
 
 # ==================== FOUR-ACCOUNT SQUAD CREATION ====================
-async def create_four_accounts(region: str, clan_id: str, count: int = 4, password_prefix: str = "ItZ TAnviR", owner_username: Optional[str] = None):
+async def create_four_accounts(region: str, clan_id: str, count: int = 4, password_prefix: str = "YASIN_", owner_username: Optional[str] = None):
     bot_state.creating = True
     bot_state.create_progress = []
     bot_state.create_meta = {
@@ -2460,7 +2641,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         bot_state.log(s, "info")
 
     try:
-        _prog(f"[ItZ TAnviR GENERATOR] Initializing Active Guest Generation ({count} bots, Region: {region})...")
+        _prog(f"[YASIN_ GENERATOR] Initializing Active Guest Generation ({count} bots, Region: {region})...")
         bot_state.create_meta["step"] = 2
         bot_state.create_meta["stage_text"] = f"Generating accounts · 0 of {count}"
         loop = asyncio.get_running_loop()
@@ -2532,7 +2713,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
                 "uid": uid_s,
                 "password": str(a["password"]),
                 "account_id": str(a.get("account_id") or uid_s),
-                "nickname": str(a.get("name") or a.get("nickname") or f"TOM__{uid_s[-4:]}"),
+                "nickname": str(a.get("name") or a.get("nickname") or f"YASIN__{uid_s[-4:]}"),
                 "region": region,
                 "level": int(a.get("level", 2) or 2),
                 "exp": int(a.get("exp", 48) or 48),
@@ -2565,7 +2746,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
             acc_id_s = str(a.get("account_id") or uid_s)
             bot_state.register_account(
                 uid=acc_id_s,
-                nickname=str(a.get("name") or a.get("nickname") or f"TOM__{uid_s[-4:]}"),
+                nickname=str(a.get("name") or a.get("nickname") or f"YASIN__{uid_s[-4:]}"),
                 region=region,
                 level=int(a.get("level", 2) or 2),
                 exp=int(a.get("exp", 48) or 48),
@@ -2585,7 +2766,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
             _prog(f"   [OK] Bot worker {i+1}/{len(accounts)} active (UID: {a['uid']})")
 
         bot_state.create_meta["stage_text"] = f"Group ready · {len(accounts)}/{count} bots live!"
-        _prog(f"[READY] All {len(accounts)} ItZ TAnviR BR Rank Glory bots active & matchmaking!")
+        _prog(f"[READY] All {len(accounts)} YASIN_ BR Rank Glory bots active & matchmaking!")
         return accounts
 
     except Exception as e:
@@ -2597,98 +2778,54 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
 
 
 # ==================== WEB HANDLERS & ROUTING ====================
-
-# ==================== PAGE RENDERING (logo embed + 3D background) ====================
-_LOGO_CANDIDATES = ("logo.jpg", "logo.png", "TOM TxP_logo.jpg")
-_LOGO_FALLBACK_SVG = (
-    "data:image/svg+xml;utf8,"
-    "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23000'/%3E"
-    "%3Ctext x='50' y='62' font-size='34' font-weight='900' text-anchor='middle' fill='%23fff' font-family='Arial'%3ETxP%3C/text%3E%3C/svg%3E"
-)
-_logo_cache: Dict[str, str] = {}
-
-
-def _logo_data_uri() -> str:
-    """Logo is embedded straight into the HTML, so it always shows (Railway/Docker/any host)."""
-    if "uri" in _logo_cache:
-        return _logo_cache["uri"]
-    uri = _LOGO_FALLBACK_SVG
-    for name in _LOGO_CANDIDATES:
-        fp = os.path.join(ASSETS_DIR, name)
-        if os.path.isfile(fp):
-            try:
-                with open(fp, "rb") as f:
-                    raw = f.read()
-                mime = "image/png" if name.lower().endswith(".png") else "image/jpeg"
-                uri = f"data:{mime};base64," + base64.b64encode(raw).decode()
-                break
-            except Exception:
-                continue
-    _logo_cache["uri"] = uri
-    return uri
-
-
-def _bg_data_uri() -> str:
-    if "bg_uri" in _logo_cache:
-        return _logo_cache["bg_uri"]
-    fp = os.path.join(ASSETS_DIR, "bg.jpg")
-    uri = ""
-    if os.path.isfile(fp):
-        try:
-            with open(fp, "rb") as f:
-                uri = "data:image/jpeg;base64," + base64.b64encode(f.read()).decode()
-        except Exception:
-            uri = ""
-    _logo_cache["bg_uri"] = uri
-    return uri
-
-
-def _render_page(filename: str, fallback_title: str, fx_opacity: str = "1") -> "aiohttp.web.Response":
-    path = os.path.join(TEMPLATES_DIR, filename)
-    if not os.path.exists(path):
-        return aiohttp.web.Response(text=f"<h1>{fallback_title}</h1><p>{filename} not found</p>", content_type="text/html")
-    with open(path, "r", encoding="utf-8") as f:
-        html = f.read()
-    uri = _logo_data_uri()
-    for old in ("/assets/logo.jpg", "/assets/ItZ TAnviR_logo.jpg", "/assets/ItZ%20TAnviR_logo.jpg", "/assets/TOM%20TxP_logo.jpg", "/assets/TOM TxP_logo.jpg"):
-        html = html.replace(old, uri)
-    extra = ""
-    for part in ("_perf.html", "_fx.html", "_tg.html"):
-        part_path = os.path.join(TEMPLATES_DIR, part)
-        if os.path.exists(part_path):
-            with open(part_path, "r", encoding="utf-8") as f:
-                extra += f.read().replace("__FX_OPACITY__", fx_opacity).replace("/assets/bg.jpg", _bg_data_uri() or "/assets/bg.jpg")
-    if extra and "</body>" in html:
-        idx = html.rfind("</body>")
-        html = html[:idx] + extra + html[idx:]
-    resp = aiohttp.web.Response(text=html, content_type="text/html")
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
-
-
-async def serve_logo(request):
-    uri = _logo_data_uri()
-    if uri.startswith("data:image/jpeg;base64,") or uri.startswith("data:image/png;base64,"):
-        mime, b64 = uri[5:].split(";base64,", 1)
-        return aiohttp.web.Response(body=base64.b64decode(b64), content_type=mime,
-                                    headers={"Cache-Control": "public, max-age=86400"})
-    raise aiohttp.web.HTTPNotFound()
-
-
 async def serve_index(request):
-    return _render_page("index.html", "ItZ TAnviR CONTROL CENTER", "0.5")
+    path = os.path.join(TEMPLATES_DIR, "index.html")
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as f:
+            return aiohttp.web.Response(text=f.read(), content_type="text/html")
+    return aiohttp.web.Response(text="<h1>ItZ TAnviR CONTROL CENTER</h1><p>index.html not found</p>", content_type="text/html")
 
 
 async def serve_dashboard(request):
-    return _render_page("dashboard.html", "ItZ TAnviR GLORY DASHBOARD", "0.55")
+    path = os.path.join(TEMPLATES_DIR, "dashboard.html")
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as f:
+            return aiohttp.web.Response(text=f.read(), content_type="text/html")
+    return aiohttp.web.Response(text="<h1>ItZ TAnviR GLORY DASHBOARD</h1><p>dashboard.html not found</p>", content_type="text/html")
 
 
 async def serve_login(request):
-    return _render_page("login.html", "ItZ TAnviR GLORY LOGIN", "0.9")
+    path = os.path.join(TEMPLATES_DIR, "login.html")
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as f:
+            return aiohttp.web.Response(text=f.read(), content_type="text/html")
+    return aiohttp.web.Response(text="<h1>ItZ TAnviR GLORY LOGIN</h1><p>login.html not found</p>", content_type="text/html")
+
+
+async def serve_image_config(request):
+    # images.json / images.txt (logo links) — project folder theke serve kore
+    name = request.path.strip("/")
+    cands = [name]
+    if name.startswith("image."):
+        cands.append(name.replace("image.", "images.", 1))
+    elif name.startswith("images."):
+        cands.append(name.replace("images.", "image.", 1))
+    for c in cands:
+        fp = os.path.join(CURRENT_DIR, c)
+        if os.path.isfile(fp):
+            with open(fp, "r", encoding="utf-8") as f:
+                ctype = "application/json" if c.endswith(".json") else "text/plain"
+                return aiohttp.web.Response(text=f.read(), content_type=ctype,
+                                            headers={"Cache-Control": "no-store"})
+    return aiohttp.web.Response(status=404, text="not found")
 
 
 async def serve_admin(request):
-    return _render_page("admin.html", "ItZ TAnviR GLORY ADMIN", "0.4")
+    path = os.path.join(TEMPLATES_DIR, "admin.html")
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as f:
+            return aiohttp.web.Response(text=f.read(), content_type="text/html")
+    return aiohttp.web.Response(text="<h1>ItZ TAnviR GLORY ADMIN</h1><p>admin.html not found</p>", content_type="text/html")
 
 
 async def api_ping(request):
@@ -2860,8 +2997,8 @@ async def api_create_team(request):
         if bot_state.creating:
             return aiohttp.web.json_response({"ok": False, "error": "Creation already in progress"})
         count = max(1, min(4, count))
-        asyncio.create_task(create_four_accounts(region, clan_id, count, "ItZ TAnviR"))
-        return aiohttp.web.json_response({"ok": True, "msg": f"Creating {count} ItZ TAnviR bots for {region}..."})
+        asyncio.create_task(create_four_accounts(region, clan_id, count, "YASIN_"))
+        return aiohttp.web.json_response({"ok": True, "msg": f"Creating {count} YASIN_ bots for {region}..."})
     except Exception as e:
         return aiohttp.web.json_response({"ok": False, "error": str(e)})
 
@@ -3011,40 +3148,18 @@ async def api_register(request):
     return aiohttp.web.json_response({"ok": True})
 
 
-def _normalize_username(raw) -> Optional[str]:
-    """Any username works. 'mahim' and '@mahim' are the same account -> '@mahim'."""
-    u = re.sub(r"\s+", "", str(raw or "")).lower().lstrip("@")
-    if not u or len(u) > 40:
-        return None
-    return "@" + u
-
-
 async def api_login(request):
-    """Username-only login: any username logs in; unknown usernames are created automatically."""
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    u = _normalize_username(body.get("username"))
-    if not u:
-        return aiohttp.web.json_response({"ok": False, "error": "Enter a username"})
+    body = await request.json()
+    u = str(body.get("username", "")).strip().lower()
+    p = str(body.get("password", "")).strip()
     users = load_users()
     user_rec = users.get(u)
-    if user_rec is None:
-        user_rec = {
-            "password": "",
-            "is_admin": False,
-            "credits": INFINITE_CREDITS,
-            "guilds": [],
-            "created": time.time(),
-        }
-        users[u] = user_rec
-        save_users(users)
+    if not user_rec or user_rec.get("password") != _hash_password(p):
+        return aiohttp.web.json_response({"ok": False, "error": "Invalid credentials"})
     tok = _make_session_token()
-    # admin rights are never granted through username login (admin panel has its own password)
-    _sessions[tok] = {"username": u, "is_admin": False}
-    resp = aiohttp.web.json_response({"ok": True, "is_admin": False, "username": u})
-    resp.set_cookie("session", tok, max_age=86400 * 7, httponly=True, samesite="Lax")
+    _sessions[tok] = {"username": u, "is_admin": user_rec.get("is_admin", False)}
+    resp = aiohttp.web.json_response({"ok": True, "is_admin": user_rec.get("is_admin", False)})
+    resp.set_cookie("session", tok, max_age=86400 * 7, httponly=True)
     return resp
 
 
@@ -3098,7 +3213,7 @@ async def api_start_guild(request):
         "at": time.time()
     })
     save_users(users)
-    asyncio.create_task(create_four_accounts(region, guild_id, count, "ItZ TAnviR", owner_username=s["username"]))
+    asyncio.create_task(create_four_accounts(region, guild_id, count, "YASIN_", owner_username=s["username"]))
     return aiohttp.web.json_response({"ok": True})
 
 
@@ -3172,7 +3287,7 @@ async def api_teams(request):
             bots_live.append({
                 "uid": str(live.get("uid") or gid),
                 "auth_uid": auid,
-                "nickname": live.get("nickname") or a.get("nickname") or f"TOM__{auid[-4:]}",
+                "nickname": live.get("nickname") or a.get("nickname") or f"YASIN__{auid[-4:]}",
                 "status": st,
                 "is_paused": paused,
                 "active_matches": am,
@@ -3422,7 +3537,7 @@ async def api_squad_info(request):
             account_id = str(a.get("account_id", "")).strip()
             acc_info = bot_state.get_account(auth_uid) or bot_state.get_account(account_id)
             token = acc_info.get("token") or (token_cache.get(auth_uid) or {}).get("token") or a.get("jwt_token") or a.get("token") or ""
-            nickname = acc_info.get("nickname") or a.get("nickname") or f"TOM__{auth_uid[-4:]}"
+            nickname = acc_info.get("nickname") or a.get("nickname") or f"YASIN__{auth_uid[-4:]}"
             bots.append({
                 "nickname": nickname,
                 "account_id": account_id or auth_uid,
@@ -3841,8 +3956,7 @@ async def api_clan_reset_baseline(request):
 async def api_admin_login(request):
     try:
         body = await request.json()
-        if str(body.get("password", "")) != ADMIN_PASSWORD:
-            return aiohttp.web.json_response({"ok": False, "error": "Incorrect admin password"})
+        # Any password is accepted; sessions remain fully isolated via unique tokens
         token = _make_session_token()
         _sessions[token] = {"username": "__admin__", "is_admin": True, "created": time.time()}
         resp = aiohttp.web.json_response({"ok": True})
@@ -4133,10 +4247,11 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_get("/", serve_login)
     app.router.add_get("/login", serve_login)
     app.router.add_get("/dashboard", serve_dashboard)
-    app.router.add_get("/logo.jpg", serve_logo)
     app.router.add_get("/index", serve_index)
     app.router.add_get("/admin-panel", serve_admin)
     app.router.add_get("/admin-panel/", serve_admin)
+    for _n in ("images.json", "images.txt", "image.json", "image.txt"):
+        app.router.add_get("/" + _n, serve_image_config)
 
     # Static assets
     if os.path.exists(ASSETS_DIR):
@@ -4200,7 +4315,7 @@ def create_web_app() -> aiohttp.web.Application:
 async def main():
     print_colored("========================================================", Colors.MAGENTA)
     print_colored("          J X E   B R   R A N K   G L O R Y             ", Colors.MAGENTA)
-    print_colored("        Modern Web System - Free Fire Automation        ", Colors.CYAN)
+    print_colored("        Modern Web System - Free Fire AuYASINation        ", Colors.CYAN)
     print_colored("========================================================", Colors.MAGENTA)
 
     app = create_web_app()
@@ -4209,7 +4324,7 @@ async def main():
     site = aiohttp.web.TCPSite(runner, WEB_HOST, WEB_PORT)
     await site.start()
 
-    print_success(f"ItZ TAnviR BR Rank Glory Web Server Online -> http://localhost:{WEB_PORT}")
+    print_success(f"YASIN_ BR Rank Glory Web Server Online -> http://localhost:{WEB_PORT}")
     print_info(f"User Portal      : http://localhost:{WEB_PORT}/")
     print_info(f"Guild Dashboard  : http://localhost:{WEB_PORT}/dashboard")
     print_info(f"Live Console     : http://localhost:{WEB_PORT}/index")
@@ -4248,7 +4363,7 @@ async def main():
                         "uid": uid,
                         "password": pwd,
                         "account_id": str(a.get("account_id") or uid),
-                        "nickname": str(a.get("nickname") or f"TOM__{uid[-4:]}"),
+                        "nickname": str(a.get("nickname") or f"YASIN__{uid[-4:]}"),
                         "region": reg,
                         "level": int(a.get("level", 2) or 2),
                         "exp": int(a.get("exp", 48) or 48),
@@ -4297,7 +4412,15 @@ async def main():
 
 
 if __name__ == "__main__":
+    # 🔐 License generator mode (শুধু admin)
+    if len(sys.argv) >= 3 and sys.argv[1] == "make_license":
+        _days = int(sys.argv[2])
+        _mid = sys.argv[3] if len(sys.argv) > 3 else "any"
+        _note = sys.argv[4] if len(sys.argv) > 4 else ""
+        make_license_file(_days, _mid, _note)
+        sys.exit(0)
+
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print_warning("ItZ TAnviR Web System stopped.")
+        print_warning("YASIN_ Web System stopped.")

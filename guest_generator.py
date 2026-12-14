@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-#  ItZ TAnviR BR RANK GLORY — Guest Generator (Ultra-Fast Parallel + MXL Core)
+#  TOM_ BR RANK GLORY — Guest Generator (Ultra-Fast Parallel + MXL Core)
 #  Drop-in replacement for guest_generator.py
 #  Public API:
 #      - AccountGenerator.generate_batch(...)
